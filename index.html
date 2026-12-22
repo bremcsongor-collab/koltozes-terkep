@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hol érdemes költözni? – ingázás-térkép</title>
+<meta property="og:title" content="Hol érdemes költözni?">
+<meta property="og:description" content="Add meg, ki hol dolgozik, és a térkép megmutatja, hol találkoznak az útvonalak: tömegközlekedéssel, autóval, kerékpárral vagy gyalog.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#14212b;--mute:#5d6b75;--line:#dfe3e6;--bg:#f5f6f4;--acc:#e4572e}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:410px 1fr;height:100%}@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:auto 62vh;height:auto}}
+#panel{overflow:auto;padding:16px 18px 24px;background:#fff;border-right:1px solid var(--line)}#map{height:100%;min-height:380px;background:#dfe8ea}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}.sub{color:var(--mute);font-size:13px;margin:0 0 8px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.row{display:grid;grid-template-columns:18px 1fr 1.5fr 58px 24px;gap:6px;align-items:center;margin:6px 0}.row i{width:14px;height:14px;border-radius:50%;display:block}.row button{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer}
+.btn{padding:10px 14px;border:0;border-radius:10px;font:600 15px system-ui;cursor:pointer;background:var(--ink);color:#fff}.btn.acc{background:var(--acc)}.btn.line{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn:disabled{opacity:.45;cursor:default}.btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#steps{margin:12px 0 0;padding:0;list-style:none;font-size:13px}#steps li{color:#9aa5ab;padding:2px 0 2px 24px;position:relative}#steps li:before{content:"○";position:absolute;left:4px}#steps li.run{color:var(--ink);font-weight:600}#steps li.run:before{content:"◔";animation:spin 1s linear infinite;display:inline-block}#steps li.ok{color:#1a7f4b}#steps li.ok:before{content:"✓"}
+@keyframes spin{to{transform:rotate(360deg)}}#st{margin-top:8px;font-size:13px;color:var(--mute);min-height:20px}#st.err{color:#b3261e}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer;animation:slide .5s both}.card:hover,.card.sel{border-color:var(--ink)}.card b{font-size:15px}
+@keyframes slide{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.rk{display:inline-block;background:var(--ink);color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+.pp{display:grid;grid-template-columns:62px 1fr 44px;gap:6px;align-items:center;font-size:12.5px;margin-top:5px}.bar{height:8px;border-radius:4px;background:#eceeed;overflow:hidden}.bar i{display:block;height:100%;width:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.how{font-size:12px;color:var(--mute);margin:2px 0 0 62px}.leg{height:10px;border-radius:5px;background:linear-gradient(90deg,#1a9850,#fee08b,#d73027);margin:8px 0 2px}.lgl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute)}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px #0006;animation:drop .7s cubic-bezier(.2,1.5,.4,1) both}.pin span{transform:rotate(45deg);color:#fff;font:700 12px system-ui}
+@keyframes drop{from{opacity:0;margin-top:-50px}to{opacity:1;margin-top:0}}
+.ringw{position:relative;width:0;height:0}.ring{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:3px solid currentColor;opacity:0;animation:ring 2.2s ease-out 3}@keyframes ring{from{transform:scale(.2);opacity:.9}to{transform:scale(1.7);opacity:0}}
+.star{background:#14212b;color:#ffd24a;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font:700 14px system-ui;box-shadow:0 0 0 0 #ffd24aaa;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both,glow 2s 1s infinite}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}@keyframes glow{70%{box-shadow:0 0 0 16px #ffd24a00}100%{box-shadow:0 0 0 0 #ffd24a00}}
+.dot{transition:fill-opacity .7s ease}.thread{transition:stroke-dashoffset 1.8s cubic-bezier(.4,0,.2,1)}
+.foot{font-size:11.5px;color:var(--mute);margin-top:18px;line-height:1.5}.foot a{color:var(--mute)}
+.ban{background:#fff3d6;border-left:4px solid #e9a800;padding:8px 10px;border-radius:8px;font-size:13px;margin:8px 0;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="panel">
+<h1>Hol érdemes költözni?</h1>
+<p class="sub">Add meg a várost és hogy ki hol dolgozik. A térkép megmutatja, hol futnak össze a legrövidebb útvonalak.</p>
+<div class="ban" id="shared">Ezt a keresést valaki megosztotta veled, ezért automatikusan lefuttatom. Átírhatod a címeket, és újra indíthatod.</div>
+<label for="city">Város / körzet</label><input id="city" value="Budapest" placeholder="pl. Budapest">
+<h2>Személyek és munkahelyek</h2><div id="ppl"></div>
+<div class="btns" style="margin-top:6px"><button class="btn line" id="add">+ Újabb személy</button></div>
+<h2>Beállítások</h2>
+<label for="mode">Közlekedés</label><select id="mode"><option value="transit">Tömegközlekedés (menetrend szerint)</option><option value="car">Autó</option><option value="bike">Kerékpár</option><option value="foot">Gyalog</option><option value="air">Légvonal (gyors becslés)</option></select>
+<label for="arr">Munkakezdés (tömegközlekedésnél: megérkezés ekkorra, következő szerdán)</label><input id="arr" type="time" value="08:30">
+<label for="obj">Mit optimalizáljunk?</label><select id="obj"><option value="sum">Az összes ingázási idő legyen a legkisebb</option><option value="max">A leghosszabb ingázás legyen a legrövidebb (igazságos)</option></select>
+<label for="thr">Legfeljebb ennyi perc ingázás (egy út): <b id="thv">45</b> perc</label><input id="thr" type="range" min="10" max="90" value="45">
+<div class="btns"><button class="btn acc" id="go">Keresés</button><button class="btn line" id="refine" disabled>Finomítás</button><button class="btn line" id="replay" disabled>▶ Újrajátszás</button><button class="btn line" id="share">🔗 Link másolása</button></div>
+<ul id="steps"></ul><div id="st"></div>
+<div id="res"></div>
+<div class="foot">Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-közreműködők</a>. Címkeresés: Nominatim. Tömegközlekedés: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">adatforrások és licencek</a>). Autó/kerékpár/gyalog: OSRM (FOSSGIS). Nyílt forráskódú, nem kereskedelmi projekt: <a href="https://github.com/bremcsongor-collab/koltozes-terkep" target="_blank" rel="noopener">github.com/bremcsongor-collab/koltozes-terkep</a>.
+A tömegközlekedési idők becslések a menetrend alapján (valós idejű késések nélkül); a legjobb 3 helyet pontos útvonaltervvel ellenőrizzük. Az eredmény tájékoztató jellegű.</div>
+</aside>
+<div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var COLORS = ["#e4572e", "#2a9d8f", "#7b4bd6", "#e9a800", "#1d6fd8"];
+var OSRM = {car: "https://routing.openstreetmap.de/routed-car", bike: "https://routing.openstreetmap.de/routed-bike", foot: "https://routing.openstreetmap.de/routed-foot"};
+var TR = "https://api.transitous.org/api";
+
+// ---------- tiszta függvények ----------
+function haversine(a, b) {
+  var R = 6371, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  var x = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.pow(Math.sin(dLon / 2), 2);
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function boundsFor(points, minPadDeg) {
+  var s = 90, n = -90, w = 180, e = -180;
+  points.forEach(function (p) { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lon); e = Math.max(e, p.lon); });
+  var pad = Math.max(minPadDeg || 0.035, 0.3 * Math.max(n - s, (e - w) * 0.65)), lonPad = pad / Math.cos(((s + n) / 2) * Math.PI / 180);
+  return {s: s - pad, n: n + pad, w: w - lonPad, e: e + lonPad};
+}
+function makeGrid(b, N) {
+  var out = [], dLat = (b.n - b.s) / N, dLon = (b.e - b.w) / N, i, j;
+  for (i = 0; i < N; i++) for (j = 0; j < N; j++) out.push({lat: b.s + dLat * (i + 0.5), lon: b.w + dLon * (j + 0.5)});
+  return {pts: out, cellKm: haversine({lat: b.s, lon: b.w}, {lat: b.s + dLat, lon: b.w})};
+}
+function scoreOne(c, mins, objective, weights) {
+  var total = mins.reduce(function (a, t, j) { return a + t * weights[j]; }, 0), mx = Math.max.apply(null, mins);
+  return {lat: c.lat, lon: c.lon, mins: mins, total: total, max: mx, score: objective === "max" ? mx * 1000 + total : total};
+}
+function scoreCandidates(cands, dur, snap, weights, objective) {
+  var res = [];
+  cands.forEach(function (c, i) {
+    var row = dur[i];
+    if (!row || row.some(function (v) { return v == null; }) || (snap && snap[i] > 1500)) return;
+    res.push(scoreOne(c, row.map(function (v) { return v / 60; }), objective, weights));
+  });
+  return res.sort(function (a, b) { return a.score - b.score; });
+}
+function pickTop(sorted, k, minKm, thr) {
+  var ok = sorted.filter(function (r) { return r.max <= thr; }), pool = ok.length ? ok : sorted, top = [];
+  pool.forEach(function (r) { if (top.length < k && top.every(function (t) { return haversine(t, r) > minKm; })) top.push(r); });
+  return {top: top, feasible: ok.length > 0};
+}
+function colorFor(t) {
+  var a = t < .5 ? [26, 152, 80] : [254, 224, 139], b = t < .5 ? [254, 224, 139] : [215, 48, 39], u = t < .5 ? t * 2 : (t - .5) * 2;
+  return "rgb(" + [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * u); }).join(",") + ")";
+}
+function airMatrix(cands, dests, kmh) { return cands.map(function (c) { return dests.map(function (d) { return haversine(c, d) * 1.3 / kmh * 3600; }); }); }
+function decodePoly(str, prec) {
+  var i = 0, lat = 0, lon = 0, out = [], f = Math.pow(10, prec || 6), b, s, r;
+  while (i < str.length) {
+    s = 0; r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << s; s += 5; } while (b >= 32); lat += (r & 1) ? ~(r >> 1) : (r >> 1);
+    s = 0; r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << s; s += 5; } while (b >= 32); lon += (r & 1) ? ~(r >> 1) : (r >> 1);
+    out.push([lat / f, lon / f]);
+  }
+  return out;
+}
+function nextWednesdayISO(hhmm, now) {
+  var d = new Date(now || Date.now()), p = (hhmm || "08:30").split(":");
+  d.setHours(+p[0], +p[1], 0, 0); do { d.setDate(d.getDate() + 1); } while (d.getDay() !== 3);
+  return d.toISOString().replace(/\.\d+Z$/, "Z");
+}
+// tömegközlekedés: a munkahelyre érkezéshez tartozó "mindenhonnan-egy helyre" elérhetőségből a lehetséges lakóhelyek ideje
+function reachMatrix(cands, dests, reaches) {
+  var WALK = 4.8, DET = 1.3, R = 1.5;  // km/h, kerülő-tényező, max. gyaloglás a megállóig (km)
+  return cands.map(function (c) {
+    return dests.map(function (d, j) {
+      var best = null, direct = haversine(c, d) * DET / WALK * 60;
+      if (direct <= 25) best = direct;
+      reaches[j].forEach(function (s) {
+        if (Math.abs(s.lat - c.lat) > 0.016 || Math.abs(s.lon - c.lon) > 0.024) return;
+        var km = haversine(c, s); if (km > R) return;
+        var t = km * DET / WALK * 60 + s.min; if (best == null || t < best) best = t;
+      });
+      return best == null ? null : best * 60;
+    });
+  });
+}
+function parseReach(j) {
+  var list = j.all || j.reachable || j.places || [], out = list.map(function (x) {
+    var p = x.place || x; return {lat: p.lat, lon: p.lon, d: x.duration != null ? x.duration : x.time};
+  }).filter(function (x) { return isFinite(x.lat) && isFinite(x.lon) && isFinite(x.d); });
+  var mx = out.reduce(function (a, x) { return Math.max(a, x.d); }, 0);
+  var div = mx > 100 ? 60 : 1;  // másodperc vagy perc? (maxTravelTime = 90 perc → ha az érték >100, másodperc)
+  return out.map(function (x) { return {lat: x.lat, lon: x.lon, min: x.d / div}; });
+}
+function itinMinutes(it) { return (Date.parse(it.endTime) - Date.parse(it.startTime)) / 60000; }
+function bestItin(j, arrive) {
+  var l = (j.itineraries || []).filter(function (it) { return !arrive || Date.parse(it.endTime) <= arrive + 60000; });
+  if (!l.length) l = j.itineraries || [];
+  return l.slice().sort(function (a, b) { return itinMinutes(a) - itinMinutes(b); })[0] || null;
+}
+function itinSummary(it) {
+  var parts = it.legs.filter(function (l) { return l.mode !== "WALK" && l.mode !== "BIKE" && l.mode !== "CAR"; }).map(function (l) { return l.routeShortName || l.displayName || l.mode; });
+  var walk = it.legs.filter(function (l) { return l.mode === "WALK"; }).reduce(function (a, l) { return a + (Date.parse(l.endTime) - Date.parse(l.startTime)) / 60000; }, 0);
+  return (parts.length ? parts.join(" → ") : "csak gyaloglás") + " · " + Math.round(walk) + " perc gyaloglás · " + (it.transfers || 0) + " átszállás";
+}
+function encState(s) {
+  var q = new URLSearchParams();
+  q.set("c", s.city); q.set("m", s.mode); q.set("o", s.obj); q.set("t", s.thr); q.set("a", s.arr);
+  q.set("p", s.people.map(function (p) { return [p.name, p.addr, p.days].map(function (x) { return encodeURIComponent(x).replace(/~/g, "%7E"); }).join("~"); }).join("|"));
+  return q.toString();
+}
+function decState(str) {
+  var q = new URLSearchParams(str.replace(/^#/, "")); if (!q.get("p")) return null;
+  return {city: q.get("c") || "", mode: q.get("m") || "transit", obj: q.get("o") || "sum", thr: q.get("t") || "45", arr: q.get("a") || "08:30",
+    people: q.get("p").split("|").map(function (x) { var a = x.split("~").map(decodeURIComponent); return {name: a[0] || "", addr: a[1] || "", days: +a[2] || 5}; })};
+}
+
+// ---------- hálózat ----------
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+var lastCall = {}, planVer = null;
+async function getJSON(url, gap) {
+  var host = url.split("/")[2], wait = (gap || 1100) - (Date.now() - (lastCall[host] || 0)); if (wait > 0) await sleep(wait);
+  lastCall[host] = Date.now();
+  if (host.indexOf("transitous") >= 0) countReq();
+  var r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function countReq() { try { var k = "kt_req", t = new Date().toISOString().slice(0, 10), v = JSON.parse(localStorage.getItem(k) || "{}"); if (v.d !== t) v = {d: t, n: 0}; v.n++; localStorage.setItem(k, JSON.stringify(v)); if (v.n === 500 && typeof status === "function") status("Ma már sok menetrendi kérést küldtél (" + v.n + "). A Transitous szabályai szerint napi ~720 felett egyeztetni kell, kérlek kíméld.", true); } catch (e) {} }
+async function geocode(q, bias) {
+  var u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=hu&q=" + encodeURIComponent(q);
+  if (bias) u += "&viewbox=" + [bias.w, bias.n, bias.e, bias.s].join(",");
+  var j = await getJSON(u); if (!j.length) throw new Error("Nem találom: " + q);
+  var b = j[0].boundingbox.map(Number);
+  return {lat: +j[0].lat, lon: +j[0].lon, name: j[0].display_name, box: {s: b[0], n: b[1], w: b[2], e: b[3]}};
+}
+async function reverse(p) {
+  try {
+    var j = await getJSON("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=hu&lat=" + p.lat + "&lon=" + p.lon), a = j.address || {};
+    var part = a.quarter || a.suburb || a.neighbourhood || a.city_district || a.road || "", city = a.city || a.town || a.village || "";
+    return [part, a.city_district && a.city_district !== part ? a.city_district : "", city].filter(Boolean).join(", ") || j.display_name.split(",").slice(0, 2).join(",");
+  } catch (e) { return p.lat.toFixed(4) + ", " + p.lon.toFixed(4); }
+}
+async function osrmMatrix(mode, cands, dests) {
+  if (mode === "air") return {dur: airMatrix(cands, dests, 30), snap: null};
+  var all = cands.concat(dests).map(function (p) { return p.lon.toFixed(6) + "," + p.lat.toFixed(6); }).join(";");
+  var src = cands.map(function (_, i) { return i; }).join(";"), dst = dests.map(function (_, i) { return cands.length + i; }).join(";");
+  var j = await getJSON(OSRM[mode] + "/table/v1/driving/" + all + "?sources=" + src + "&destinations=" + dst + "&annotations=duration");
+  if (j.code !== "Ok") throw new Error("OSRM: " + (j.message || j.code));
+  return {dur: j.durations, snap: j.sources.map(function (s) { return s.distance; })};
+}
+async function planTransit(from, to, iso, arriveBy) {
+  var vers = planVer ? [planVer] : ["v6", "v5", "v7", "v4"], last = null, i;
+  for (i = 0; i < vers.length; i++) {
+    try {
+      var j = await getJSON(TR + "/" + vers[i] + "/plan?fromPlace=" + from.lat + "," + from.lon + "&toPlace=" + to.lat + "," + to.lon + "&time=" + encodeURIComponent(iso) + "&arriveBy=" + (arriveBy ? "true" : "false") + "&detailedTransfers=false", 300);
+      planVer = vers[i]; return j;
+    } catch (e) { last = e; if (!/HTTP (404|400|405)/.test(e.message)) throw e; }
+  }
+  throw last;
+}
+async function reachAll(dest, iso) {
+  var seps = [",", ";"], last = null, i;
+  for (i = 0; i < seps.length; i++) {
+    try {
+      var j = await getJSON(TR + "/v1/one-to-all?one=" + dest.lat + seps[i] + dest.lon + "&maxTravelTime=90&time=" + encodeURIComponent(iso) + "&arriveBy=true", 400), r = parseReach(j);
+      if (!r.length) throw new Error("üres válasz"); return r;
+    } catch (e) { last = e; if (!/HTTP (400|404|422)|üres/.test(e.message)) throw e; }
+  }
+  throw last;
+}
+async function pool(items, n, fn) {
+  var idx = 0, out = new Array(items.length);
+  await Promise.all(Array.apply(null, Array(n)).map(async function () { while (idx < items.length) { var k = idx++; out[k] = await fn(items[k], k); } }));
+  return out;
+}
+
+// ---------- felület ----------
+var map, layer, routeLayer, people = [], cityInfo = null, last = null, busy = false, reachCache = {}, runId = 0;
+function $(i) { return document.getElementById(i); }
+function status(t, err) { $("st").textContent = t; $("st").className = err ? "err" : ""; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+function pinIcon(c, t) { return L.divIcon({className: "", html: '<div class="ringw" style="color:' + c + '"><div class="ring"></div></div><div class="pin" style="background:' + c + '"><span>' + t + "</span></div>", iconSize: [26, 26], iconAnchor: [13, 26]}); }
+function starIcon(n) { return L.divIcon({className: "", html: '<div class="star">' + n + "</div>", iconSize: [30, 30], iconAnchor: [15, 15]}); }
+var STEPS = ["Címek megkeresése", "Lehetséges lakóhelyek rácsa", "Ingázási idők számítása", "Rangsor és ellenőrzés", "Útvonalak megrajzolása"];
+function steps(n, done) { $("steps").innerHTML = STEPS.map(function (s, i) { return '<li class="' + (i < n || done ? "ok" : i === n ? "run" : "") + '">' + s + "</li>"; }).join(""); }
+
+function rowsHtml(list) {
+  $("ppl").innerHTML = list.map(function (p, i) {
+    return '<div class="row"><i style="background:' + COLORS[i] + '"></i><input data-k="name" placeholder="Név" value="' + esc(p.name) + '"><input data-k="addr" placeholder="Munkahely címe" value="' + esc(p.addr) + '">' +
+      '<select data-k="days" title="Hány napot ingázik hetente">' + [1, 2, 3, 4, 5, 6, 7].map(function (d) { return '<option value="' + d + '"' + (d === +p.days ? " selected" : "") + ">" + d + " n</option>"; }).join("") +
+      '</select><button data-rm="' + i + '" title="Eltávolítás">×</button></div>';
+  }).join("");
+}
+function readRows() {
+  return Array.prototype.map.call(document.querySelectorAll("#ppl .row"), function (r, i) {
+    var g = function (k) { return r.querySelector('[data-k="' + k + '"]').value.trim(); };
+    return {name: g("name") || ("Személy " + (i + 1)), addr: g("addr"), days: +g("days") || 5};
+  });
+}
+function curState() { return {city: $("city").value.trim(), mode: $("mode").value, obj: $("obj").value, thr: $("thr").value, arr: $("arr").value, people: readRows()}; }
+function save() { var s = curState(); try { localStorage.setItem("koltozes_v2", JSON.stringify(s)); history.replaceState(null, "", "#" + encState(s)); } catch (e) {} }
+function applyState(s) { $("city").value = s.city; $("mode").value = s.mode; $("obj").value = s.obj; $("thr").value = s.thr; $("thv").textContent = s.thr; $("arr").value = s.arr; rowsHtml(s.people); }
+
+async function computeDurations(mode, grid, bounds, iso) {
+  if (mode !== "transit") {
+    try { var m = await osrmMatrix(mode, grid.pts, people); return {dur: m.dur, snap: m.snap, grid: grid, mode: mode}; }
+    catch (e) { status("Az útvonalszerver nem válaszolt (" + e.message + "), légvonalas becslést használok.", true); await sleep(1200); var a = await osrmMatrix("air", grid.pts, people); return {dur: a.dur, snap: null, grid: grid, mode: "air"}; }
+  }
+  try {
+    var reaches = [], i;
+    for (i = 0; i < people.length; i++) {
+      var key = people[i].lat + "," + people[i].lon + "@" + iso; status("Menetrend elemzése: " + people[i].name + " munkahelye (" + (i + 1) + "/" + people.length + ")…");
+      reaches.push(reachCache[key] || (reachCache[key] = await reachAll(people[i], iso)));
+    }
+    return {dur: reachMatrix(grid.pts, people, reaches), snap: null, grid: grid, mode: "transit"};
+  } catch (e) {
+    status("A gyors menetrend-elemzés nem sikerült (" + e.message + "), lassabb, mintavételes módszerre váltok…", true);
+    var g5 = makeGrid(bounds, 5), jobs = [], k, j;
+    for (k = 0; k < g5.pts.length; k++) for (j = 0; j < people.length; j++) jobs.push([k, j]);
+    var dur = g5.pts.map(function () { return people.map(function () { return null; }); }), done = 0;
+    await pool(jobs, 3, async function (jb) {
+      try { var pj = await planTransit(g5.pts[jb[0]], people[jb[1]], iso, true), it = bestItin(pj, Date.parse(iso)); if (it) dur[jb[0]][jb[1]] = itinMinutes(it) * 60; } catch (er) {}
+      status("Mintavételes menetrend-lekérdezés: " + (++done) + "/" + jobs.length);
+    });
+    return {dur: dur, snap: null, grid: g5, mode: "transit"};
+  }
+}
+async function verifyTop(top, iso, objective, weights) {
+  var arrive = Date.parse(iso), i, j;
+  for (i = 0; i < top.length; i++) {
+    var r = top[i]; r.itin = [];
+    for (j = 0; j < people.length; j++) {
+      try { var it = bestItin(await planTransit(r, people[j], iso, true), arrive); r.itin[j] = it; if (it) r.mins[j] = itinMinutes(it); } catch (e) { r.itin[j] = null; }
+    }
+    var s = scoreOne(r, r.mins, objective, weights); r.total = s.total; r.max = s.max; r.score = s.score; r.verified = true;
+  }
+  top.sort(function (a, b) { return a.score - b.score; });
+}
+
+async function run(refine) {
+  if (busy) return; busy = true; var my = ++runId; $("go").disabled = $("refine").disabled = $("replay").disabled = true; save(); status("");
+  try {
+    var rows = readRows().filter(function (r) { return r.addr; }); if (!rows.length) throw new Error("Adj meg legalább egy munkahelyi címet.");
+    var cq = $("city").value.trim(); if (!cq) throw new Error("Add meg a várost.");
+    var mode = $("mode").value, iso = nextWednesdayISO($("arr").value), obj = $("obj").value;
+    if (!refine || !people.length) {
+      steps(0); status("Város keresése…"); cityInfo = await geocode(cq); people = []; layer.clearLayers(); routeLayer.clearLayers(); $("res").innerHTML = "";
+      map.fitBounds([[cityInfo.box.s, cityInfo.box.w], [cityInfo.box.n, cityInfo.box.e]]);
+      for (var i = 0; i < rows.length; i++) {
+        status("Munkahely keresése: " + rows[i].name + "…");
+        var g = await geocode(rows[i].addr + ", " + cq, cityInfo.box);
+        people.push({name: rows[i].name, days: rows[i].days, lat: g.lat, lon: g.lon, label: g.name});
+        L.marker([g.lat, g.lon], {icon: pinIcon(COLORS[i], esc(rows[i].name).charAt(0).toUpperCase()), zIndexOffset: 500}).bindPopup("<b>" + esc(rows[i].name) + "</b><br>" + esc(g.name)).addTo(layer);
+      }
+    }
+    var weights = people.map(function (p) { return p.days; }), N = people.length > 3 ? 8 : 9, b;
+    steps(1); status("Lehetséges lakóhelyek rácsának előállítása…"); await sleep(500);
+    if (refine && last && last.top.length) { var c = last.top[0], half = Math.max(last.cellKm * 1.6, 1) / 111, cs = Math.cos(c.lat * Math.PI / 180); b = {s: c.lat - half, n: c.lat + half, w: c.lon - half / cs, e: c.lon + half / cs}; }
+    else b = boundsFor(people, 0.035);
+    map.fitBounds([[b.s, b.w], [b.n, b.e]], {animate: true, duration: 1.2});
+    var grid = makeGrid(b, N); steps(2);
+    var m = await computeDurations(mode, grid, b, iso);
+    steps(3); status("Rangsor készítése…");
+    var sorted = scoreCandidates(m.grid.pts, m.dur, m.snap, weights, obj);
+    if (!sorted.length) throw new Error("Nem találtam elérhető helyet. Próbáld másik közlekedési móddal vagy más címekkel.");
+    var sel = pickTop(sorted, 5, m.grid.cellKm * 1.5, +$("thr").value);
+    if (m.mode === "transit") { status("A legjobb helyek ellenőrzése pontos útvonaltervvel…"); await verifyTop(sel.top.slice(0, 3), iso, obj, weights); sel.top.sort(function (a, b) { return a.score - b.score; }); }
+    last = {all: sorted, top: sel.top, cellKm: m.grid.cellKm, mode: m.mode, bounds: b, feasible: sel.feasible, iso: iso};
+    if (my !== runId) return;
+    $("refine").disabled = false; $("replay").disabled = false;
+    await reveal();
+  } catch (e) { status(e.message, true); steps(-1); }
+  busy = false; $("go").disabled = false; if (last) { $("refine").disabled = false; $("replay").disabled = false; }
+}
+
+function metersPerPx() { var c = map.getCenter(); return 156543.03 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom()); }
+async function reveal() {
+  layer.clearLayers(); routeLayer.clearLayers(); steps(4);
+  var thr = +$("thr").value, s = last.all, mn = s[0].score, mx = s[s.length - 1].score, rad = Math.max(5, Math.min(20, last.cellKm * 1000 / 2 / metersPerPx()));
+  people.forEach(function (p, i) { setTimeout(function () { L.marker([p.lat, p.lon], {icon: pinIcon(COLORS[i], esc(p.name).charAt(0).toUpperCase()), zIndexOffset: 500}).bindPopup("<b>" + esc(p.name) + "</b><br>" + esc(p.label)).addTo(layer); }, i * 250); });
+  await sleep(people.length * 250 + 300); status("Lehetséges lakóhelyek feltérképezése…");
+  var cen = {lat: people.reduce(function (a, p) { return a + p.lat; }, 0) / people.length, lon: people.reduce(function (a, p) { return a + p.lon; }, 0) / people.length};
+  var order = s.slice().sort(function (a, b) { return haversine(cen, a) - haversine(cen, b); });
+  order.forEach(function (r, k) {
+    setTimeout(function () {
+      var out = r.max > thr, t = mx > mn ? (r.score - mn) / (mx - mn) : 0;
+      var m = L.circleMarker([r.lat, r.lon], {radius: rad, stroke: false, fillColor: out ? "#9aa0a6" : colorFor(t), fillOpacity: 0, className: "dot"})
+        .bindTooltip(people.map(function (p, j) { return esc(p.name) + ": " + Math.round(r.mins[j]) + " perc"; }).join("<br>")).addTo(layer);
+      requestAnimationFrame(function () { m.setStyle({fillOpacity: out ? 0.28 : 0.72}); });
+    }, k * Math.min(30, 1800 / order.length));
+  });
+  await sleep(order.length * Math.min(30, 1800 / order.length) + 900);
+  status("A legjobb helyek kiválasztása…"); await showTop();
+  status("Kész! " + (last.feasible ? "" : "Egyik hely sem teljesíti a " + $("thr").value + " perces korlátot, a legjobbakat mutatom. ") + "Kattints egy kártyára az útvonalakért, vagy a térképre egy tetszőleges pontért.");
+  steps(5, true); await showRoutes(0);
+}
+async function showTop() {
+  var out = $("res"); out.innerHTML = "<h2>Legjobb helyek</h2>"; var i;
+  for (i = 0; i < last.top.length; i++) {
+    var r = last.top[i]; r.label = r.label || await reverse(r);
+    (function (rr, n) { setTimeout(function () { L.marker([rr.lat, rr.lon], {icon: starIcon(n), zIndexOffset: 1000}).bindPopup("<b>" + n + ". " + esc(rr.label) + "</b>").addTo(layer); }, n * 350); })(r, i + 1);
+    var weekly = r.mins.reduce(function (a, t, j) { return a + t * people[j].days * 2; }, 0) / 60;
+    var bars = people.map(function (p, j) {
+      var how = r.itin && r.itin[j] ? '<div class="how">' + esc(itinSummary(r.itin[j])) + "</div>" : "";
+      return '<div class="pp"><span>' + esc(p.name) + '</span><div class="bar"><i data-w="' + Math.min(100, r.mins[j] / Math.max(60, r.max) * 100) + '" style="background:' + COLORS[j] + '"></i></div><b>' + Math.round(r.mins[j]) + " p</b></div>" + how;
+    }).join("");
+    var d = document.createElement("div"); d.className = "card"; d.dataset.i = i; d.style.animationDelay = i * 0.18 + "s";
+    d.innerHTML = '<span class="rk">' + (i + 1) + "</span><b>" + esc(r.label) + "</b>" + (r.verified ? ' <span title="Pontos útvonaltervvel ellenőrizve" style="color:#1a7f4b">✓</span>' : "") + bars +
+      '<div class="sub" style="margin:6px 0 0">Heti ingázás összesen: ~' + weekly.toFixed(1) + " óra (oda-vissza). Leghosszabb út: " + Math.round(r.max) + " perc.</div>";
+    out.appendChild(d);
+  }
+  out.insertAdjacentHTML("beforeend", '<div class="leg"></div><div class="lgl"><span>legjobb</span><span>leggyengébb</span></div>');
+  setTimeout(function () { [].forEach.call(out.querySelectorAll(".bar i"), function (el) { el.style.width = el.dataset.w + "%"; }); }, 200);
+  out.onclick = function (e) { var c = e.target.closest(".card"); if (c && !busy) showRoutes(+c.dataset.i); };
+}
+function threadify(poly, delay) {
+  var el = poly.getElement && poly.getElement(); if (!el || !el.getTotalLength) return;
+  var len = el.getTotalLength(); el.style.strokeDasharray = len; el.style.strokeDashoffset = len; el.classList.add("thread");
+  setTimeout(function () { el.style.strokeDashoffset = 0; }, delay + 30);
+}
+async function showRoutes(i) {
+  var r = last.top[i]; if (!r) return; routeLayer.clearLayers();
+  [].forEach.call(document.querySelectorAll(".card"), function (c, k) { c.classList.toggle("sel", k === i); });
+  map.flyTo([r.lat, r.lon], Math.min(Math.max(map.getZoom(), 12), 13), {duration: 1.2}); await sleep(900);
+  var delay = 0, j;
+  for (j = 0; j < people.length; j++) {
+    var p = people[j], legs = [];
+    if (r.itin && r.itin[j]) {
+      r.itin[j].legs.forEach(function (lg) { var pts = lg.legGeometry && lg.legGeometry.points ? decodePoly(lg.legGeometry.points, lg.legGeometry.precision || 6) : [[lg.from.lat, lg.from.lon], [lg.to.lat, lg.to.lon]]; legs.push({pts: pts, walk: lg.mode === "WALK", color: lg.routeColor ? "#" + lg.routeColor : COLORS[j], tip: lg.mode === "WALK" ? "gyaloglás" : (lg.routeShortName || lg.mode)}); });
+    } else if (last.mode !== "air" && last.mode !== "transit") {
+      try { var jj = await getJSON(OSRM[last.mode] + "/route/v1/driving/" + r.lon + "," + r.lat + ";" + p.lon + "," + p.lat + "?overview=full&geometries=geojson"); if (jj.code === "Ok") legs.push({pts: jj.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; }), color: COLORS[j]}); } catch (e) {}
+    }
+    if (!legs.length) legs.push({pts: [[r.lat, r.lon], [p.lat, p.lon]], color: COLORS[j], walk: true});
+    legs.forEach(function (lg) {
+      var pl = L.polyline(lg.pts, {color: lg.walk ? "#5d6b75" : lg.color, weight: lg.walk ? 3 : 6, opacity: .9, dashArray: lg.walk ? "2 7" : null, lineCap: "round"}).addTo(routeLayer);
+      if (lg.tip) pl.bindTooltip(esc(people[j].name) + ": " + esc(lg.tip));
+      if (!lg.walk) threadify(pl, delay); delay += 350;
+    });
+    delay += 500;
+  }
+}
+async function clickPoint(e) {
+  if (busy || !people.length) return; busy = true;
+  var pt = {lat: e.latlng.lat, lon: e.latlng.lng}, mode = last ? last.mode : $("mode").value, txt;
+  try {
+    if (mode === "transit") {
+      txt = ""; for (var j = 0; j < people.length; j++) { var it = bestItin(await planTransit(pt, people[j], last ? last.iso : nextWednesdayISO($("arr").value), true), last ? Date.parse(last.iso) : 0); txt += esc(people[j].name) + ": <b>" + (it ? Math.round(itinMinutes(it)) + " perc</b>" : "nincs járat</b>") + "<br>"; }
+    } else { var m = await osrmMatrix(mode, [pt], people); txt = people.map(function (p, j) { return esc(p.name) + ": <b>" + Math.round(m.dur[0][j] / 60) + " perc</b>"; }).join("<br>"); }
+  } catch (er) { txt = "Nem sikerült kiszámolni (" + esc(er.message) + ")."; }
+  L.popup().setLatLng(e.latlng).setContent(txt).openOn(map); busy = false;
+}
+function copyLink() {
+  save(); var url = location.href;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { status("A link a vágólapra másolva. Aki megnyitja, ugyanezt a keresést látja."); }, function () { prompt("Másold ki a linket:", url); });
+}
+function init() {
+  map = L.map("map", {zoomSnap: 0.25}).setView([47.4979, 19.0402], 11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap-közreműködők"}).addTo(map);
+  layer = L.layerGroup().addTo(map); routeLayer = L.layerGroup().addTo(map);
+  var fromLink = decState(location.hash), saved = null; try { saved = JSON.parse(localStorage.getItem("koltozes_v2")); } catch (e) {}
+  var start = fromLink || (saved && saved.people && saved.people.length ? saved : {city: "Budapest", mode: "transit", obj: "sum", thr: "45", arr: "08:30", people: [{name: "Anna", addr: "Deák Ferenc tér", days: 5}, {name: "Bence", addr: "Corvin negyed", days: 5}]});
+  applyState(start); steps(-1);
+  $("add").onclick = function () { var l = readRows(); if (l.length >= 5) return status("Legfeljebb 5 személy adható meg.", true); l.push({name: "", addr: "", days: 5}); rowsHtml(l); };
+  $("ppl").onclick = function (e) { var k = e.target.getAttribute("data-rm"); if (k === null) return; var l = readRows(); if (l.length <= 1) return; l.splice(+k, 1); rowsHtml(l); };
+  var thrT; $("thr").oninput = function () { var v = this.value; $("thv").textContent = v; clearTimeout(thrT); thrT = setTimeout(function () { if (last && !busy) { busy = true; var sel = pickTop(last.all, 5, last.cellKm * 1.5, +v); last.top = sel.top; reveal().then(function () { busy = false; }); } }, 500); };
+  $("go").onclick = function () { run(false); }; $("refine").onclick = function () { run(true); }; $("replay").onclick = function () { if (last && !busy) reveal(); };
+  $("share").onclick = copyLink; map.on("click", clickPoint);
+  if (fromLink) { $("shared").style.display = "block"; setTimeout(function () { run(false); }, 600); }
+}
+if (typeof document !== "undefined") init();
+if (typeof module !== "undefined") module.exports = {haversine: haversine, boundsFor: boundsFor, makeGrid: makeGrid, scoreCandidates: scoreCandidates, scoreOne: scoreOne, pickTop: pickTop, decodePoly: decodePoly, nextWednesdayISO: nextWednesdayISO,
+  reachMatrix: reachMatrix, parseReach: parseReach, bestItin: bestItin, itinMinutes: itinMinutes, itinSummary: itinSummary, encState: encState, decState: decState, planTransit: planTransit, reachAll: reachAll, colorFor: colorFor, airMatrix: airMatrix};
+</script>
+</body>
+</html>
